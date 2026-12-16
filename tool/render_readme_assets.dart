@@ -2,13 +2,8 @@
 //   - build/readme_frames/hero/*.png -> doc/screenshots/hero.webp
 //
 // Run via `./tool/generate_assets.sh` (downloads fonts into build/readme_fonts;
-// requires `flutter`, `curl`, `ffmpeg`, and `img2webp`).
+// requires `flutter`, `curl`, and `img2webp`).
 //
-// Visual language (shared with random_color_scheme): the app icon's ink
-// background, Instrument Serif wordmark, and mini phones wearing Material 3
-// schemes. This package's motif is the icon's eye, its iris a color wheel: each
-// kind of color vision sweeps around the wheel, then across three themed apps.
-
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -19,45 +14,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 const double _width = 760.0;
-const double _height = 420.0;
+const double _height = 360.0;
 const double _dpr = 2.0;
 
-const int _framesPerType = 56;
-const int _wedgeFrames = 10;
-const int _phoneFrames = 12;
+const int _framesPerType = 60;
+const int _transition = 12;
 
 const Color _ink = Color(0xFF191918);
 const Color _paper = Color(0xFFF6F4EE);
-const Color _muted = Color(0xFF9EA0A8);
+
 const Color _irisGreen = Color(0xFF10B981);
 const Color _irisGold = Color(0xFFD4A72C);
 
 const List<ColorBlindnessType> _types = [
-  ColorBlindnessType.none,
   ColorBlindnessType.protanopia,
   ColorBlindnessType.deuteranopia,
   ColorBlindnessType.tritanopia,
   ColorBlindnessType.achromatopsia,
-];
-
-/// Twelve hues around the iris, starting at red on top.
-final List<Color> _wheel = [
-  for (var i = 0; i < 12; i++)
-    HSLColor.fromAHSL(1, i * 30.0, 0.82, 0.56).toColor(),
-];
-
-/// Three of the example app's seed presets: crimson, emerald, indigo.
-final List<ColorScheme> _apps = [
-  for (final (seed, brightness) in [
-    (const Color(0xFFC62828), Brightness.light),
-    (const Color(0xFF006C51), Brightness.dark),
-    (const Color(0xFF3949AB), Brightness.light),
-  ])
-    ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-    ),
 ];
 
 // Typography ------------------------------------------------------------------
@@ -164,305 +137,162 @@ void _paintAppIcon(Canvas canvas, Rect rect) {
   canvas.restore();
 }
 
-/// The icon's eye at poster size, its iris a twelve-hue wheel.
-void _paintBigEye(
+// Both panels use the same artwork. Only the palette changes.
+void _landscape(
   Canvas canvas,
-  Offset center,
-  double scale,
-  List<Color> hues,
+  double top,
+  ColorBlindnessType from,
+  ColorBlindnessType to,
+  double t,
 ) {
-  canvas.drawPath(
-    _eyeOutline(center, scale),
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5 * scale
-      ..strokeJoin = StrokeJoin.round
-      ..color = _paper,
-  );
-  final radius = 14.5 * scale;
-  final iris = Rect.fromCircle(center: center, radius: radius);
-  const sweep = 2 * math.pi / 12;
-  for (var i = 0; i < hues.length; i++) {
-    canvas.drawArc(
-      iris,
-      -math.pi / 2 - sweep / 2 + i * sweep,
-      sweep,
-      true,
-      Paint()..color = hues[i],
-    );
-  }
-  final seam = Paint()
-    ..color = _ink
-    ..strokeWidth = 2.5;
-  for (var i = 0; i < hues.length; i++) {
-    final angle = -math.pi / 2 - sweep / 2 + i * sweep;
-    canvas.drawLine(
-      center,
-      center + Offset(math.cos(angle), math.sin(angle)) * (radius + 1),
-      seam,
-    );
-  }
-  canvas.drawCircle(center, 6 * scale, Paint()..color = _ink);
-  // The icon's catchlight straddles the iris; here it stays inside the pupil
-  // so no hue on the wheel is covered.
-  canvas.drawCircle(
-    center + Offset(-2.3 * scale, -2.6 * scale),
-    1.5 * scale,
-    Paint()..color = _paper,
-  );
-}
-
-// Mini phone (shared with random_color_scheme) --------------------------------
-
-void _paintPhone(Canvas canvas, Rect rect, ColorScheme s) {
-  final w = rect.width;
-  final frame = RRect.fromRectAndRadius(rect, Radius.circular(w * 0.16));
-  canvas.drawRRect(frame, Paint()..color = s.surface);
   canvas.save();
-  canvas.clipRRect(frame);
-
-  final p = w * 0.09;
-  final left = rect.left + p;
-  final right = rect.right - p;
-
-  // App bar: title and avatar.
-  final barY = rect.top + w * 0.2;
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(left, barY - w * 0.035, w * 0.42, w * 0.07),
-      Radius.circular(w * 0.035),
-    ),
-    Paint()..color = s.onSurface,
-  );
-  canvas.drawCircle(
-    Offset(right - w * 0.07, barY),
-    w * 0.07,
-    Paint()..color = s.tertiaryContainer,
-  );
-
-  // Hero card.
-  final hero = Rect.fromLTRB(left, barY + w * 0.14, right, barY + w * 0.66);
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(hero, Radius.circular(w * 0.09)),
-    Paint()..color = s.primaryContainer,
-  );
-  _text(
-    canvas,
-    [('Aa', _serif(w * 0.27, s.onPrimaryContainer))],
-    x: hero.left + w * 0.07,
-    baseline: hero.top + w * 0.3,
-  );
-  final track = Rect.fromLTRB(
-    hero.left + w * 0.07,
-    hero.bottom - w * 0.11,
-    hero.right - w * 0.07,
-    hero.bottom - w * 0.07,
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(track, Radius.circular(w * 0.02)),
-    Paint()..color = s.onPrimaryContainer.withValues(alpha: 0.18),
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTRB(
-        track.left,
-        track.top,
-        track.left + track.width * 0.62,
-        track.bottom,
-      ),
-      Radius.circular(w * 0.02),
-    ),
-    Paint()..color = s.primary,
-  );
-
-  // Chips.
-  final chipY = hero.bottom + w * 0.1;
-  final chipH = w * 0.13;
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(left, chipY, w * 0.34, chipH),
-      Radius.circular(chipH / 2),
-    ),
-    Paint()..color = s.secondaryContainer,
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromLTWH(left + w * 0.38, chipY, w * 0.26, chipH),
-      Radius.circular(chipH / 2),
-    ),
-    Paint()..color = s.tertiaryContainer,
-  );
-
-  // List rows.
-  for (var i = 0; i < 2; i++) {
-    final y = chipY + chipH + w * 0.16 + i * w * 0.22;
-    canvas.drawCircle(
-      Offset(left + w * 0.07, y),
-      w * 0.07,
-      Paint()..color = i == 0 ? s.secondary : s.tertiary,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(left + w * 0.19, y - w * 0.05, w * 0.36, w * 0.045),
-        Radius.circular(w * 0.02),
-      ),
-      Paint()..color = s.onSurface.withValues(alpha: 0.8),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(left + w * 0.19, y + w * 0.015, w * 0.24, w * 0.035),
-        Radius.circular(w * 0.02),
-      ),
-      Paint()..color = s.onSurfaceVariant.withValues(alpha: 0.6),
-    );
+  canvas.translate(334, top);
+  const bounds = Rect.fromLTWH(0, 0, 394, 144);
+  canvas.clipRRect(RRect.fromRectAndRadius(bounds, const Radius.circular(14)));
+  Paint fill(int rgb) {
+    final color = Color(0xff000000 | rgb);
+    return Paint()
+      ..color = Color.lerp(
+        color.simulateColorBlindness(from),
+        color.simulateColorBlindness(to),
+        t,
+      )!;
   }
 
-  // Navigation bar with the active destination.
-  final nav = Rect.fromLTRB(
-    rect.left,
-    rect.bottom - w * 0.26,
-    rect.right,
-    rect.bottom,
+  canvas.drawRect(bounds, fill(0xffb28e));
+  canvas.drawCircle(const Offset(257, 60), 37, fill(0xffed95));
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 82)
+      ..lineTo(96, 35)
+      ..lineTo(139, 57)
+      ..lineTo(185, 27)
+      ..lineTo(260, 78)
+      ..lineTo(349, 25)
+      ..lineTo(394, 43)
+      ..lineTo(394, 144)
+      ..lineTo(0, 144)
+      ..close(),
+    fill(0xe76156),
   );
-  canvas.drawRect(nav, Paint()..color = s.surfaceContainer);
-  for (var i = 0; i < 3; i++) {
-    final c = Offset(rect.left + w * (0.22 + i * 0.28), nav.top + w * 0.12);
-    if (i == 0) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: c, width: w * 0.24, height: w * 0.12),
-          Radius.circular(w * 0.06),
-        ),
-        Paint()..color = s.secondaryContainer,
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 55)
+      ..cubicTo(94, 32, 158, 102, 275, 80)
+      ..quadraticBezierTo(352, 52, 394, 62)
+      ..lineTo(394, 144)
+      ..lineTo(0, 144)
+      ..close(),
+    fill(0x88476e),
+  );
+  canvas.drawRect(const Rect.fromLTWH(0, 88, 394, 56), fill(0x61c6d1));
+  for (final (y, w) in [(92.0, 43.0), (98.0, 28.0), (104.0, 16.0)]) {
+    canvas.drawLine(
+      Offset(257 - w / 2, y),
+      Offset(257 + w / 2, y),
+      fill(0xffed95)..strokeWidth = 2,
+    );
+  }
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 65)
+      ..cubicTo(85, 70, 139, 103, 225, 110)
+      ..lineTo(0, 144)
+      ..close(),
+    fill(0x389663),
+  );
+  canvas.drawPath(
+    Path()
+      ..moveTo(394, 74)
+      ..quadraticBezierTo(302, 92, 271, 116)
+      ..lineTo(394, 144)
+      ..close(),
+    fill(0x157362),
+  );
+  final forest = fill(0x103d40);
+  canvas.drawPath(
+    Path()
+      ..moveTo(0, 94)
+      ..quadraticBezierTo(97, 104, 182, 144)
+      ..lineTo(0, 144)
+      ..close()
+      ..moveTo(394, 100)
+      ..quadraticBezierTo(322, 111, 225, 144)
+      ..lineTo(394, 144)
+      ..close(),
+    forest,
+  );
+  for (final (x, y, h) in [
+    (20, 107, 51),
+    (43, 110, 65),
+    (64, 116, 40),
+    (91, 121, 29),
+    (323, 124, 38),
+    (348, 118, 67),
+    (371, 112, 47),
+    (392, 109, 68),
+  ]) {
+    canvas.save();
+    canvas.translate(x.toDouble(), y.toDouble());
+    canvas.scale(h.toDouble());
+    for (final level in [0.0, 0.22, 0.44]) {
+      final width = 0.13 + level * 0.15;
+      canvas.drawPath(
+        Path()
+          ..moveTo(0, level - 1)
+          ..lineTo(width, level - 0.44)
+          ..lineTo(-width, level - 0.44)
+          ..close(),
+        forest,
       );
     }
-    canvas.drawCircle(
-      c,
-      w * 0.03,
-      Paint()..color = i == 0 ? s.onSecondaryContainer : s.onSurfaceVariant,
-    );
+    canvas.restore();
   }
-
-  // Floating action button.
-  final fab = Rect.fromLTWH(
-    right - w * 0.24,
-    nav.top - w * 0.3,
-    w * 0.24,
-    w * 0.24,
-  );
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(fab, Radius.circular(w * 0.07)),
-    Paint()..color = s.primary,
-  );
-  final plus = Paint()
-    ..color = s.onPrimary
-    ..strokeWidth = w * 0.025
-    ..strokeCap = StrokeCap.round;
-  canvas.drawLine(
-    fab.center - Offset(w * 0.05, 0),
-    fab.center + Offset(w * 0.05, 0),
-    plus,
-  );
-  canvas.drawLine(
-    fab.center - Offset(0, w * 0.05),
-    fab.center + Offset(0, w * 0.05),
-    plus,
-  );
-
   canvas.restore();
-  canvas.drawRRect(
-    frame,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = _paper.withValues(alpha: 0.14),
-  );
 }
-
-// Frame -----------------------------------------------------------------------
 
 void _paintFrame(Canvas canvas, int frame) {
   final index = frame ~/ _framesPerType;
-  final local = frame % _framesPerType;
   final type = _types[index];
   final next = _types[(index + 1) % _types.length];
-  // Each beat holds its type first, then hands over to the next one.
-  final change = local - (_framesPerType - 30);
-
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      const Rect.fromLTWH(0, 0, _width, _height),
-      const Radius.circular(28),
-    ),
-    Paint()..color = _ink,
+  final t = _ease(
+    (frame % _framesPerType - _framesPerType + _transition) / _transition,
   );
+  canvas.drawColor(_paper, BlendMode.src);
+  _paintAppIcon(canvas, const Rect.fromLTWH(38, 49, 46, 46));
+  _text(canvas, [('Color Blindness', _serif(51, _ink))], x: 38, baseline: 154);
+  _text(canvas, [('on Flutter', _serif(51, _ink))], x: 38, baseline: 202);
+  final body = _sans(16, const Color(0xff52514c));
+  _text(canvas, [('Preview eight types of color', body)], x: 38, baseline: 247);
+  _text(
+    canvas,
+    [('blindness in Material 3 themes', body)],
+    x: 38,
+    baseline: 270,
+  );
+  _text(canvas, [('and individual colors.', body)], x: 38, baseline: 293);
 
-  _paintAppIcon(canvas, const Rect.fromLTWH(32, 26, 40, 40));
-  _text(canvas, [('Color Blindness', _serif(32, _paper))], x: 86, baseline: 57);
-
-  // The eye: hues hand over one wedge at a time, clockwise from the top.
-  final hues = [
-    for (var i = 0; i < _wheel.length; i++)
-      Color.lerp(
-        _wheel[i].simulateColorBlindness(type),
-        _wheel[i].simulateColorBlindness(next),
-        _ease((change - i) / _wedgeFrames),
-      )!,
-  ];
-  const eyeCenter = Offset(206, 218);
-  _paintBigEye(canvas, eyeCenter, 5.0, hues);
-
-  final labelOut = _ease((change - 4) / 7);
-  final labelIn = _ease((change - 11) / 8);
-  for (final (shown, alpha, dy) in [
-    (type, 1 - labelOut, -8 * labelOut),
-    (next, labelIn, 8 * (1 - labelIn)),
+  const original = ColorBlindnessType.none;
+  _landscape(canvas, 28, original, original, 0);
+  _landscape(canvas, 188, type, next, t);
+  for (final (top, label) in [
+    (28.0, 'Original'),
+    (188.0, t < 0.5 ? type.label : next.label),
   ]) {
-    if (alpha <= 0.001) continue;
-    final name = shown == ColorBlindnessType.none
-        ? 'Normal vision'
-        : shown.label;
-    final note = shown == ColorBlindnessType.none
-        ? 'Full trichromatic color'
-        : shown.shortDescription;
-    _text(
-      canvas,
-      [(name, _serif(34, _paper.withValues(alpha: alpha)))],
-      x: eyeCenter.dx,
-      baseline: 374 + dy,
-      anchor: _Anchor.center,
-    );
-    _text(
-      canvas,
-      [(note, _sans(13, _muted.withValues(alpha: alpha)))],
-      x: eyeCenter.dx,
-      baseline: 396 + dy,
-      anchor: _Anchor.center,
-    );
-  }
-
-  // Three themed apps, seen through the same eyes.
-  const phoneWidth = 100.0;
-  const phoneHeight = 214.0;
-  const gap = 16.0;
-  const phonesLeft = _width - 32 - phoneWidth * 3 - gap * 2;
-  for (var i = 0; i < _apps.length; i++) {
-    final t = _ease((change - 8 - i * 4) / _phoneFrames);
-    final scheme = ColorScheme.lerp(
-      _apps[i].simulateColorBlindness(type),
-      _apps[i].simulateColorBlindness(next),
-      t,
-    );
-    final rise = i == 1 ? -18.0 : 0.0;
-    _paintPhone(
-      canvas,
-      Rect.fromLTWH(
-        phonesLeft + i * (phoneWidth + gap),
-        eyeCenter.dy - phoneHeight / 2 + rise + 14,
-        phoneWidth,
-        phoneHeight,
+    final width = top == 28 ? 76.0 : 130.0;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(346, top + 12, width, 26),
+        const Radius.circular(13),
       ),
-      scheme,
+      Paint()..color = _paper,
+    );
+    _text(
+      canvas,
+      [(label, _sans(13, _ink, weight: 600))],
+      x: 346 + width / 2,
+      baseline: top + 30,
+      anchor: _Anchor.center,
     );
   }
 }
@@ -491,6 +321,7 @@ void main() {
     await _loadFonts();
     final frames = _types.length * _framesPerType;
     for (var frame = 0; frame < frames; frame++) {
+      // WebP combines identical frames into a single pause.
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder)..scale(_dpr, _dpr);
       _paintFrame(canvas, frame);

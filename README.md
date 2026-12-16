@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/bernaferrari/ColorBlindnessFlutter/main/doc/screenshots/hero.webp" width="100%" alt="Color Blindness on Flutter: a large eye whose iris is a color wheel, sweeping through normal vision, protanopia, deuteranopia, tritanopia and achromatopsia while three themed app screens change with it">
+  <img src="https://raw.githubusercontent.com/bernaferrari/ColorBlindnessFlutter/main/doc/screenshots/hero.webp" width="100%" alt="Color Blindness on Flutter. The original sunset stays above the same landscape cycling through protanopia, deuteranopia, tritanopia and achromatopsia simulations.">
 </p>
 
 <p align="center">Simulate color blindness across full Material 3 color schemes or individual colors, and compare live interfaces side by side.</p>
