@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../studio_model.dart';
 import 'dart_code_view.dart';
+import 'studio_controls.dart';
 
 enum _Section(final String title) {
   theme('Theme'),
@@ -123,7 +124,7 @@ class _ExportDialogState extends State<ExportDialog> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: section == _Section.contrast
-                    ? _ContrastTable(
+                    ? _ContrastPreview(
                         scheme: widget.original,
                         selected: widget.vision,
                       )
@@ -324,129 +325,156 @@ class const _PaletteTable({
   }
 }
 
-/// Matches the two foreground roles checked by colorBlindnessAssertContrast.
-class const _ContrastTable({
+/// The samples use the simulated colors. Labels and results stay legible
+/// even when the foreground and surface are identical.
+class const _ContrastPreview({
   required final ColorScheme scheme,
   required final ColorBlindnessType selected,
+}) extends StatefulWidget {
+  @override
+  State<_ContrastPreview> createState() => _ContrastPreviewState();
+}
+
+class _ContrastPreviewState extends State<_ContrastPreview> {
+  late ColorBlindnessType vision = widget.selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = StudioPalette.of(context);
+    final preview = widget.scheme.simulateColorBlindness(vision);
+    final failures = colorBlindnessContrastIssues(
+      widget.scheme,
+      minThreshold: contrastThreshold,
+      includeOnRoles: false,
+    ).map((issue) => issue.type).toSet().toList();
+    final next = failures.isEmpty
+        ? null
+        : failures[(failures.indexOf(vision) + 1) % failures.length];
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: VisionPicker(
+              value: vision,
+              onChanged: (type) => setState(() => vision = type),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _Sample(
+            role: 'Primary',
+            foreground: preview.primary,
+            surface: preview.surface,
+          ),
+          const SizedBox(height: 14),
+          _Sample(
+            role: 'Secondary',
+            foreground: preview.secondary,
+            surface: preview.surface,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  failures.isEmpty
+                      ? 'Both colors pass in every vision mode.'
+                      : failures.length == 1
+                      ? 'One vision mode fails.'
+                      : '${failures.length} vision modes fail.',
+                  style: TextStyle(fontSize: 13, color: p.inkMuted),
+                ),
+              ),
+              if (next != null && next != vision)
+                TextButton(
+                  onPressed: () => setState(() => vision = next),
+                  child: Text(
+                    failures.contains(vision) ? 'Next failure' : 'Show failure',
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class const _Sample({
+  required final String role,
+  required final Color foreground,
+  required final Color surface,
 }) extends StatelessWidget {
-  Widget _ratio(BuildContext context, Color foreground, Color surface) {
+  @override
+  Widget build(BuildContext context) {
+    final p = StudioPalette.of(context);
     final ratio = colorContrastRatio(foreground, surface);
     final pass = ratio >= contrastThreshold;
-    final status = pass ? 'Pass' : 'Fail';
-    final value =
-        !pass &&
-            ratio.toStringAsFixed(2) == contrastThreshold.toStringAsFixed(2)
-        ? '<4.50'
-        : ratio.toStringAsFixed(2);
+    final rounded = ratio.toStringAsFixed(2);
+    final minimum = contrastThreshold.toStringAsFixed(2);
+    final display = !pass && rounded == minimum ? '<$minimum' : rounded;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Tooltip(
-        message: status,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
+            Expanded(
+              child: Text(
+                '$role on surface',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: p.ink,
+                ),
+              ),
+            ),
             Icon(
               pass ? Icons.check_circle_outline_rounded : Icons.cancel_outlined,
-              size: 16,
+              size: 17,
               color: pass
                   ? (dark ? Colors.tealAccent : Colors.teal.shade800)
                   : Theme.of(context).colorScheme.error,
             ),
             const SizedBox(width: 4),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '$value:1',
-                  style: TextStyle(
-                    color: StudioPalette.of(context).ink,
-                    fontSize: 12,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+            Text(
+              pass ? 'Pass' : 'Fail',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: p.ink,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '$display:1',
+              style: TextStyle(
+                fontSize: 12,
+                color: p.inkMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = StudioPalette.of(context);
-    final heading = TextStyle(
-      fontSize: 12,
-      color: p.inkMuted,
-      fontWeight: FontWeight.w600,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(
-            children: [
-              SizedBox(width: 124, child: Text('On surface', style: heading)),
-              for (final label in ['Primary', 'Secondary'])
-                Expanded(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: heading,
-                  ),
-                ),
-            ],
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: surface,
+            border: Border.all(color: p.border),
+            borderRadius: BorderRadius.circular(12),
           ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                for (final type in ColorBlindnessType.values)
-                  _row(context, type, scheme.simulateColorBlindness(type)),
-              ],
+          child: Text(
+            'Alpine Lake Loop',
+            style: TextStyle(
+              color: foreground,
+              fontSize: 18,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _row(
-    BuildContext context,
-    ColorBlindnessType type,
-    ColorScheme preview,
-  ) {
-    final p = StudioPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      decoration: BoxDecoration(
-        color: type == selected ? p.track : null,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 124,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Text(
-                type == ColorBlindnessType.none ? 'Original' : type.label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: p.ink,
-                  fontWeight: type == selected
-                      ? FontWeight.w600
-                      : FontWeight.w400,
-                ),
-              ),
-            ),
-          ),
-          _ratio(context, preview.primary, preview.surface),
-          _ratio(context, preview.secondary, preview.surface),
-        ],
-      ),
     );
   }
 }

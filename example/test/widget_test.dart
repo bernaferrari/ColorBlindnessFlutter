@@ -93,11 +93,23 @@ void main() {
       await tester.tap(find.text('Contrast'));
       await tester.pumpAndSettle();
       expect(find.text('Minimum 4.5:1'), findsOneWidget);
+      expect(find.text('Pass'), findsNWidgets(2));
       expect(
-        find.byTooltip('Pass').evaluate().length +
-            find.byTooltip('Fail').evaluate().length,
-        2 * ColorBlindnessType.values.length,
+        find.text('Both colors pass in every vision mode.'),
+        findsOneWidget,
       );
+      final samples = tester
+          .widgetList<Text>(
+            find.descendant(
+              of: find.byType(ExportDialog),
+              matching: find.text('Alpine Lake Loop'),
+            ),
+          )
+          .toList();
+      expect(samples.map((sample) => sample.style!.color), [
+        pair.simulated.primary,
+        pair.simulated.secondary,
+      ]);
       final ratio = colorContrastRatio(
         pair.simulated.primary,
         pair.simulated.surface,
@@ -135,40 +147,48 @@ void main() {
     },
   );
 
-  testWidgets('contrast pass and fail counts match the exported check', (
-    tester,
-  ) async {
-    const seed = Color(0xFF006C51);
-    final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
-      primary: Colors.white,
-      secondary: Colors.black,
-      surface: Colors.white,
-    );
-    const vision = ColorBlindnessType.deuteranopia;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ExportDialog(
-            seed: seed,
-            original: scheme,
-            simulated: scheme.simulateColorBlindness(vision),
-            vision: vision,
+  testWidgets(
+    'contrast shows pass and fail samples and cycles through failures',
+    (tester) async {
+      const seed = Color(0xFF006C51);
+      final scheme = ColorScheme.fromSeed(seedColor: seed).copyWith(
+        primary: Colors.white,
+        secondary: Colors.black,
+        surface: Colors.white,
+      );
+      const vision = ColorBlindnessType.deuteranopia;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ExportDialog(
+              seed: seed,
+              original: scheme,
+              simulated: scheme.simulateColorBlindness(vision),
+              vision: vision,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Contrast'));
-    await tester.pumpAndSettle();
-    final issues = colorBlindnessContrastIssues(scheme, includeOnRoles: false);
-    expect(issues, hasLength(ColorBlindnessType.values.length));
-    expect(find.byTooltip('Fail'), findsNWidgets(issues.length));
-    expect(
-      find.byTooltip('Pass'),
-      findsNWidgets(ColorBlindnessType.values.length),
-    );
-    expect(find.text('1.00:1'), findsWidgets);
-    expect(find.text('21.00:1'), findsWidgets);
-  });
+      );
+      await tester.tap(find.text('Contrast'));
+      await tester.pumpAndSettle();
+      final issues = colorBlindnessContrastIssues(
+        scheme,
+        includeOnRoles: false,
+      );
+      expect(issues, hasLength(ColorBlindnessType.values.length));
+      expect(find.text('Fail'), findsOneWidget);
+      expect(find.text('Pass'), findsOneWidget);
+      await tester.tap(find.text('Next failure'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tritanopia'), findsOneWidget);
+      expect(find.text('1.00:1'), findsWidgets);
+      final updated = scheme.simulateColorBlindness(
+        ColorBlindnessType.tritanopia,
+      );
+      final expected = colorContrastRatio(updated.secondary, updated.surface);
+      expect(find.text('${expected.toStringAsFixed(2)}:1'), findsOneWidget);
+    },
+  );
 
   testWidgets('Back returns to the route that opened the simulator', (
     tester,
