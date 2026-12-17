@@ -87,6 +87,27 @@ void main() {
         ),
         isTrue,
       );
+      final highlighted = <String, Color>{};
+      snippet.visitChildren((span) {
+        if (span is TextSpan &&
+            span.text != null &&
+            span.style?.color != null) {
+          highlighted[span.text!] = span.style!.color!;
+        }
+        return true;
+      });
+      expect(
+        highlighted.keys,
+        containsAll([
+          'final',
+          'ColorScheme',
+          'fromSeed',
+          'simulateColorBlindness',
+          '0xFF006C51',
+        ]),
+      );
+      expect(highlighted['ColorScheme'], isNot(highlighted['fromSeed']));
+      expect(highlighted, isNot(contains('S')));
       await tester.tap(find.text('Copy'));
       await tester.pumpAndSettle();
       expect(copied, contains('ColorBlindnessType.deuteranopia'));
