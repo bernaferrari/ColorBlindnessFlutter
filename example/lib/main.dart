@@ -196,9 +196,9 @@ class _SimulatorHomeState extends State<SimulatorHome> {
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         scrollHeader ? 0 : horizontal,
-                        compact ? 12 : 16,
+                        compact ? 6 : 16,
                         scrollHeader ? 0 : horizontal,
-                        12,
+                        compact ? 6 : 12,
                       ),
                       child: StudioTopBar(
                         isDarkMode: activeBrightness == Brightness.dark,
@@ -232,7 +232,7 @@ class _SimulatorHomeState extends State<SimulatorHome> {
                       child: ListView(
                         padding: EdgeInsets.fromLTRB(
                           horizontal,
-                          16,
+                          compact ? 6 : 16,
                           horizontal,
                           104,
                         ),

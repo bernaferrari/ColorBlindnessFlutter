@@ -6,6 +6,7 @@ import 'package:example/widgets/export_dialog.dart';
 import 'package:example/widgets/studio_controls.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_color_utilities/hct/hct.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -90,8 +91,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(copied, contains('ColorBlindnessType.deuteranopia'));
       expect(copied, snippet.toPlainText());
+      final tabsY = tester.getCenter(find.text('Contrast')).dy;
       await tester.tap(find.text('Contrast'));
       await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Contrast')).dy, tabsY);
       expect(find.text('Minimum 4.5:1'), findsOneWidget);
       expect(find.text('Pass'), findsNWidgets(2));
       expect(
@@ -120,6 +123,7 @@ void main() {
       expect(copied, contains('colorBlindnessAssertContrast'));
       await tester.tap(find.text('Palette'));
       await tester.pumpAndSettle();
+      expect(tester.getCenter(find.text('Contrast')).dy, tabsY);
       final dialog = find.byType(Dialog);
       for (final label in [
         'Original',
@@ -221,7 +225,10 @@ void main() {
         of: find.byType(SeedToolbar),
         matching: find.byType(Slider),
       );
-      expect(tester.widget<Slider>(slider).value, closeTo(240, 1));
+      expect(
+        tester.widget<Slider>(slider).value,
+        closeTo(Hct.fromInt(0xFF0000FF).hue, .01),
+      );
       final row = find.byType(ComparisonPairRow).first;
       final before = tester.widget<ComparisonPairRow>(row);
       final rect = tester.getRect(slider);
@@ -240,6 +247,30 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('the hue strip keeps HCT tone steady and typed seeds exact', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ColorBlindnessExampleApp());
+    final slider = find.descendant(
+      of: find.byType(SeedToolbar),
+      matching: find.byType(Slider),
+    );
+    for (final hue in [0.0, 60.0, 120.0, 180.0, 240.0, 300.0, 359.0]) {
+      tester.widget<Slider>(slider).onChanged!(hue);
+      await tester.pump();
+      final color = tester.widget<SeedToolbar>(find.byType(SeedToolbar)).color;
+      final hct = Hct.fromInt(color.toARGB32());
+      expect(hct.tone, closeTo(60, .25));
+      expect(hct.hue, closeTo(hue, 1));
+    }
+    await tester.enterText(find.byType(TextField), '#FAF8F7');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SeedToolbar>(find.byType(SeedToolbar)).color,
+      const Color(0xFFFAF8F7),
+    );
+  });
 
   testWidgets('vision menu opens in place and applies a selection', (
     tester,

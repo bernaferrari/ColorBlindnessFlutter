@@ -58,21 +58,26 @@ class _ExportDialogState extends State<ExportDialog> {
       ),
       _Section.palette => null,
     };
-    final compact = MediaQuery.sizeOf(context).width < 540;
+    final screen = MediaQuery.sizeOf(context);
+    final compact = screen.width < 540;
+    // Anchor the tab strip while the content below it changes height.
+    final topInset = ((screen.height - (compact ? 540 : 460)) / 2).clamp(
+      12.0,
+      screen.height,
+    );
     return Dialog(
-      insetPadding: const EdgeInsets.all(12),
+      alignment: Alignment.topCenter,
+      insetPadding: EdgeInsets.fromLTRB(12, topInset, 12, 12),
       backgroundColor: p.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      constraints: BoxConstraints(
-        maxWidth: 590,
-        maxHeight: compact ? 580 : 480,
-      ),
+      constraints: const BoxConstraints(maxWidth: 590),
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 14 : 24,
           vertical: 14,
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -120,9 +125,11 @@ class _ExportDialogState extends State<ExportDialog> {
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
               child: Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: EdgeInsets.only(
+                  top: section == _Section.theme ? 16 : 8,
+                ),
                 child: section == _Section.contrast
                     ? _ContrastPreview(
                         scheme: widget.original,
@@ -140,14 +147,14 @@ class _ExportDialogState extends State<ExportDialog> {
                           color: StudioColors.codeSurface,
                           borderRadius: BorderRadius.circular(14),
                         ),
+                        clipBehavior: Clip.antiAlias,
                         child: SingleChildScrollView(
-                          key: ValueKey(section),
                           child: DartCodeView(code: code),
                         ),
                       ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -266,6 +273,7 @@ class const _PaletteTable({
           fontWeight: FontWeight.w600,
         );
         return Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -282,7 +290,7 @@ class const _PaletteTable({
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

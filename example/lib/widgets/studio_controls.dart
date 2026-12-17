@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:color_blindness/color_blindness.dart';
+import 'package:material_color_utilities/hct/hct.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -32,7 +33,7 @@ class const StudioTopBar({
           children: [
             if (canPop)
               const BackButton()
-            else if (limits.maxWidth >= 360) ...[
+            else if (limits.maxWidth >= 350) ...[
               CustomPaint(
                 size: Size.square(mobile ? 32 : 38),
                 painter: const _EyeMark(),
@@ -83,7 +84,7 @@ class const StudioTopBar({
               onPressed: onToggleDarkMode,
               icon: modeIcon,
             ),
-            if (limits.maxWidth < 365)
+            if (limits.maxWidth < 430)
               IconButton(
                 tooltip: 'Get code',
                 onPressed: onOpenCode,
@@ -144,11 +145,12 @@ class const SeedToolbar({
   required final ValueChanged<String> change,
   required final ValueChanged<String> submit,
 }) extends StatelessWidget {
-  static Color _spectrum(double hue) =>
-      HSLColor.fromAHSL(1, hue, .78, .51).toColor();
+  // Use the same HCT hue axis as Material's seeded palettes. Gamut mapping
+  // can reduce chroma, but the target tone stays fixed across the strip.
+  static Color _spectrum(double hue) => Color(Hct.from(hue, 55, 60).toInt());
   static final _gradient = LinearGradient(
     colors: [
-      for (var degree = 0; degree <= 360; degree += 60)
+      for (var degree = 0; degree <= 360; degree += 5)
         _spectrum(degree.toDouble()),
     ],
   );
@@ -179,9 +181,9 @@ class const SeedToolbar({
                       alignment: Alignment.center,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Container(
-                            height: 9,
+                            height: 11,
                             decoration: BoxDecoration(
                               gradient: _gradient,
                               borderRadius: BorderRadius.circular(12),
@@ -205,13 +207,15 @@ class const SeedToolbar({
                               horizontal: 12,
                               vertical: 12,
                             ),
-                            value: HSLColor.fromColor(color).hue.clamp(0, 359),
+                            value: Hct.fromInt(color.toARGB32()).hue
+                                .clamp(0, 359),
                             max: 359,
                             semanticFormatterCallback: (value) =>
                                 '${value.round()} degrees',
                             onChangeStart: (_) =>
                                 FocusScope.of(context).unfocus(),
-                            onChanged: (value) => select(_spectrum(value)),
+                            onChanged: (value) =>
+                                select(_spectrum(value.roundToDouble())),
                           ),
                         ),
                       ],

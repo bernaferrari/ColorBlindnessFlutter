@@ -38,7 +38,7 @@ class const ComparisonPairRow({
     ];
     return LayoutBuilder(
       builder: (context, limits) {
-        if (limits.maxWidth < 700) return Column(spacing: 16, children: cards);
+        if (limits.maxWidth < 700) return Column(spacing: 8, children: cards);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 20,
@@ -61,14 +61,20 @@ class const _Preview({
   Widget build(BuildContext context) {
     final palette = StudioPalette.of(context);
     final first = kind == SpecimenKind.trail;
+    final screen = MediaQuery.sizeOf(context);
+    final stacked = screen.width < 756;
+    // Leave room for both captions and the floating picker on short phones.
+    final availableHeight =
+        screen.height - MediaQuery.paddingOf(context).vertical;
+    final illustrationHeight = ((availableHeight - 410) / 2).clamp(80.0, 190.0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (first || MediaQuery.sizeOf(context).width < 756)
+        if (first || stacked)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10, left: 2),
+            padding: EdgeInsets.only(bottom: stacked ? 4 : 10, left: 2),
             child: SizedBox(
-              height: 48,
+              height: stacked && onSimulationChanged == null ? 34 : 48,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: onSimulationChanged == null
@@ -104,14 +110,14 @@ class const _Preview({
               children: [
                 if (first)
                   SizedBox(
-                    height: 190,
+                    height: stacked ? illustrationHeight : 190,
                     child: CustomPaint(
                       painter: LandscapePainter(vision),
                       isComplex: true,
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: EdgeInsets.all(stacked ? 14 : 20),
                   child: switch (kind) {
                     SpecimenKind.trail => const _Trail(),
                     SpecimenKind.analytics => const _Activity(),
@@ -138,6 +144,12 @@ class _TrailState extends State<_Trail> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 440;
+    final bookmark = Icon(
+      saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+      size: 19,
+    );
+    void toggleSaved() => setState(() => saved = !saved);
     return Row(
       children: [
         Expanded(
@@ -147,7 +159,7 @@ class _TrailState extends State<_Trail> {
               Text(
                 'Alpine Lake Loop',
                 style: TextStyle(
-                  fontSize: 21,
+                  fontSize: compact ? 19 : 21,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -.6,
                   color: scheme.onSurface,
@@ -155,21 +167,27 @@ class _TrailState extends State<_Trail> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Moderate  ·  8.4 km  ·  2 h 15 min',
+                compact
+                    ? 'Moderate · 8.4 km · 2 h 15 min'
+                    : 'Moderate  ·  8.4 km  ·  2 h 15 min',
                 style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
               ),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        FilledButton.icon(
-          onPressed: () => setState(() => saved = !saved),
-          icon: Icon(
-            saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-            size: 18,
+        if (compact)
+          IconButton.filled(
+            tooltip: saved ? 'Remove bookmark' : 'Save trail',
+            onPressed: toggleSaved,
+            icon: bookmark,
+          )
+        else
+          FilledButton.icon(
+            onPressed: toggleSaved,
+            icon: bookmark,
+            label: Text(saved ? 'Saved' : 'Save'),
           ),
-          label: Text(saved ? 'Saved' : 'Save'),
-        ),
       ],
     );
   }
