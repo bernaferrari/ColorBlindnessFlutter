@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'studio_model.dart';
 import 'widgets/comparison_feed.dart';
-import 'widgets/dart_code_view.dart';
+import 'widgets/export_dialog.dart';
 import 'widgets/studio_controls.dart';
 
 void main() => runApp(const ColorBlindnessExampleApp());
@@ -26,6 +26,13 @@ class _ColorBlindnessExampleAppState extends State<ColorBlindnessExampleApp> {
         dynamicSchemeVariant: DynamicSchemeVariant.neutral,
       ),
       scaffoldBackgroundColor: palette.paper,
+      menuButtonTheme: MenuButtonThemeData(
+        style: MenuItemButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
     );
   }
 
@@ -63,15 +70,13 @@ class const SimulatorHome({
 class _SimulatorHomeState extends State<SimulatorHome> {
   static final _hexPattern = RegExp(r'^[0-9a-fA-F]{6}$');
 
-  Color _seedColor = seedPresets.first.color;
+  Color _seedColor = const Color(0xFF006C51);
   late final TextEditingController _seedController = TextEditingController(
     text: encodeHex(_seedColor),
   );
   String? _seedError;
-  int _shuffleIndex = 0;
 
   ColorBlindnessType _simulation = ColorBlindnessType.deuteranopia;
-  ComparisonView _comparisonView = ComparisonView.both;
 
   @override
   void dispose() {
@@ -80,7 +85,7 @@ class _SimulatorHomeState extends State<SimulatorHome> {
   }
 
   void _applySeedInput(String value, {bool validate = false}) {
-    final normalized = value.trim().replaceFirst('#', '');
+    final normalized = value.trim().replaceFirst(RegExp(r'^#'), '');
     if (_hexPattern.hasMatch(normalized)) {
       setState(() {
         _seedColor = Color(0xFF000000 | int.parse(normalized, radix: 16));
@@ -91,98 +96,12 @@ class _SimulatorHomeState extends State<SimulatorHome> {
     }
   }
 
-  void _selectPreset(Color color) {
+  void _selectSeed(Color color) {
     setState(() {
       _seedColor = color;
       _seedController.text = encodeHex(color);
       _seedError = null;
     });
-  }
-
-  void _shuffle() {
-    setState(() {
-      _shuffleIndex++;
-      _seedColor = HSLColor.fromAHSL(
-        1.0,
-        (155 + _shuffleIndex * 137.5) % 360,
-        0.68,
-        0.44,
-      ).toColor();
-      _seedController.text = encodeHex(_seedColor);
-      _seedError = null;
-    });
-  }
-
-  Future<void> _openCodeDialog(Brightness activeBrightness) {
-    var tab = 0;
-    return showDialog<void>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final palette = StudioPalette.of(context);
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          final snippet = tab == 0
-              ? buildSchemeSnippet(
-                  seedColor: _seedColor,
-                  brightness: activeBrightness,
-                  type: _simulation,
-                )
-              : buildContrastSnippet(
-                  seedColor: _seedColor,
-                  brightness: activeBrightness,
-                );
-
-          return AlertDialog(
-            backgroundColor: palette.surface,
-            title: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                Text(
-                  _simulation.label,
-                  style: TextStyle(
-                    fontFamily: 'Instrument Serif',
-                    fontSize: 26,
-                    fontWeight: FontWeight.w400,
-                    color: palette.ink,
-                  ),
-                ),
-                StudioPillSelector<int>(
-                  value: tab,
-                  options: const [
-                    (value: 0, label: 'Theme'),
-                    (value: 1, label: 'CI Test'),
-                  ],
-                  onChanged: (next) => setState(() => tab = next),
-                ),
-              ],
-            ),
-            content: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 540),
-              child: SingleChildScrollView(child: DartCodeView(code: snippet)),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Close'),
-              ),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: palette.ink,
-                  foregroundColor: isDark ? palette.paper : Colors.white,
-                ),
-                onPressed: () =>
-                    copyWithFeedback(context, snippet, label: 'Dart snippet'),
-                icon: const Icon(Icons.copy_rounded, size: 15),
-                label: const Text('Copy'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
   }
 
   Future<void> _showGuideDialog() {
@@ -196,9 +115,8 @@ class _SimulatorHomeState extends State<SimulatorHome> {
           title: Text(
             'How it works',
             style: TextStyle(
-              fontFamily: 'Instrument Serif',
               fontSize: 28,
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w600,
               color: palette.ink,
             ),
           ),
@@ -211,15 +129,15 @@ class _SimulatorHomeState extends State<SimulatorHome> {
                 children: [
                   _GuideRow(
                     title: 'Compare side by side',
-                    body: 'Pick any Material 3 seed color dot or custom hex code and preview how components shift under eight color vision deficiencies.',
+                    body: 'Drag the color strip or enter a hex code, then choose a vision type. The illustration uses fixed colors so you can compare it while changing the Material theme.',
                   ),
                   _GuideRow(
                     title: 'Inspect palette roles',
-                    body: 'Hover or tap the overlapping dot cluster on any card to fan out semantic accents and copy hex codes.',
+                    body: 'Choose Get code and open Palette to compare Material roles. Tap a value to copy its hex code.',
                   ),
                   _GuideRow(
                     title: 'Ready-to-paste Dart',
-                    body: 'Open the code dialog to copy ready-to-use simulateColorBlindness theme snippets straight into your app.',
+                    body: 'Get code includes the simulated theme and a Contrast tab with live ratios and a test you can copy.',
                   ),
                 ],
               ),
@@ -251,42 +169,48 @@ class _SimulatorHomeState extends State<SimulatorHome> {
     final simulated = original.simulateColorBlindness(_simulation);
 
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SeedToolbar(
+          color: _seedColor,
+          controller: _seedController,
+          error: _seedError,
+          select: _selectSeed,
+          change: _applySeedInput,
+          submit: (value) => _applySeedInput(value, validate: true),
+        ),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, limits) {
             final compact = limits.maxWidth < 680;
             final horizontal = compact ? 16.0 : 28.0;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            final scrollHeader = limits.maxHeight < 500;
+            final header = Column(
               children: [
                 Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1180),
+                    constraints: const BoxConstraints(maxWidth: 1144),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
-                        horizontal,
+                        scrollHeader ? 0 : horizontal,
                         compact ? 12 : 16,
-                        horizontal,
+                        scrollHeader ? 0 : horizontal,
                         12,
                       ),
                       child: StudioTopBar(
-                        simulation: _simulation,
-                        comparisonView: _comparisonView,
-                        seedColor: _seedColor,
-                        seedController: _seedController,
-                        seedError: _seedError,
                         isDarkMode: activeBrightness == Brightness.dark,
-                        onSimulationChanged: (value) =>
-                            setState(() => _simulation = value),
-                        onComparisonViewChanged: (value) =>
-                            setState(() => _comparisonView = value),
-                        onSelectPreset: _selectPreset,
-                        onSeedChanged: _applySeedInput,
-                        onSeedSubmitted: (value) =>
-                            _applySeedInput(value, validate: true),
-                        onShuffle: _shuffle,
-                        onOpenCode: () => _openCodeDialog(activeBrightness),
+                        onOpenCode: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => ExportDialog(
+                            seed: _seedColor,
+                            original: original,
+                            simulated: simulated,
+                            vision: _simulation,
+                          ),
+                        ),
                         onToggleDarkMode: () =>
                             widget.onToggleDarkMode(activeBrightness),
                         onShowGuide: _showGuideDialog,
@@ -295,18 +219,25 @@ class _SimulatorHomeState extends State<SimulatorHome> {
                   ),
                 ),
                 Divider(height: 1, color: palette.border),
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!scrollHeader) header,
                 Expanded(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1180),
+                      constraints: const BoxConstraints(maxWidth: 1144),
                       child: ListView(
                         padding: EdgeInsets.fromLTRB(
                           horizontal,
                           16,
                           horizontal,
-                          36,
+                          104,
                         ),
                         children: [
+                          if (scrollHeader) header,
                           for (final kind in SpecimenKind.values)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 16),
@@ -315,9 +246,8 @@ class _SimulatorHomeState extends State<SimulatorHome> {
                                 original: original,
                                 simulated: simulated,
                                 simulation: _simulation,
-                                comparisonView: _comparisonView,
-                                onOpenCode: () =>
-                                    _openCodeDialog(activeBrightness),
+                                onSimulationChanged: (value) =>
+                                    setState(() => _simulation = value),
                               ),
                             ),
                         ],

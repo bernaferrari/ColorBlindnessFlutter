@@ -3,8 +3,8 @@
   "short_name": "Color Simulator",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#f6f4ee",
-  "theme_color": "#f6f4ee",
+  "background_color": "#f6f7f9",
+  "theme_color": "#f6f7f9",
   "description": "Compare Material 3 ColorSchemes across eight color vision simulations.",
   "prefer_related_applications": false,
   "icons": [

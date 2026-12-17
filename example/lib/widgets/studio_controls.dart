@@ -1,30 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:color_blindness/color_blindness.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../studio_model.dart';
 
-/// Shared snappy ease-out and ease-in-out curves for UI transitions.
 const kStudioEaseOut = Cubic(0.23, 1.0, 0.32, 1.0);
-const kStudioEaseInOut = Cubic(0.77, 0.0, 0.175, 1.0);
 
-/// Pinned header with editorial title, studio toggles, simulation picker,
-/// seed hex control, and quick actions.
 class const StudioTopBar({
   super.key,
-  required final ColorBlindnessType simulation,
-  required final ComparisonView comparisonView,
-  required final Color seedColor,
-  required final TextEditingController seedController,
-  required final String? seedError,
   required final bool isDarkMode,
-  required final ValueChanged<ColorBlindnessType> onSimulationChanged,
-  required final ValueChanged<ComparisonView> onComparisonViewChanged,
-  required final ValueChanged<Color> onSelectPreset,
-  required final ValueChanged<String> onSeedChanged,
-  required final ValueChanged<String> onSeedSubmitted,
-  required final VoidCallback onShuffle,
   required final VoidCallback onOpenCode,
   required final VoidCallback onToggleDarkMode,
   required final VoidCallback onShowGuide,
@@ -33,151 +19,328 @@ class const StudioTopBar({
   Widget build(BuildContext context) {
     final palette = StudioPalette.of(context);
 
-    final titleGroup = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        StudioIconButton(
-          icon: Icons.arrow_back_rounded,
-          tooltip: 'App demos',
-          onTap: () => launchUrl(
-            Uri.https('bernaferrari.github.io', '/'),
-            webOnlyWindowName: '_self',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Flexible(
-          child: Semantics(
-            header: true,
-            child: Text(
-              'Color Blindness',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Instrument Serif',
-                fontSize: 30,
-                fontWeight: FontWeight.w400,
-                height: 1.0,
-                letterSpacing: -0.4,
-                color: palette.ink,
+    final modeIcon = Icon(
+      isDarkMode ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+      size: 20,
+    );
+    return LayoutBuilder(
+      builder: (context, limits) {
+        final mobile = limits.maxWidth < 560;
+        final canPop = ModalRoute.canPopOf(context) == true;
+        final title = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canPop)
+              const BackButton()
+            else if (limits.maxWidth >= 360) ...[
+              CustomPaint(
+                size: Size.square(mobile ? 32 : 38),
+                painter: const _EyeMark(),
+              ),
+              const SizedBox(width: 11),
+            ],
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Color Blindness',
+                  style: TextStyle(
+                    color: palette.ink,
+                    fontSize: limits.maxWidth < 330
+                        ? 16
+                        : mobile
+                        ? 19
+                        : 23,
+                    letterSpacing: -.65,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ],
-    );
-
-    final topRightActions = Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        StudioIconButton(
-          icon: Icons.code_rounded,
-          tooltip: 'Export Dart code',
-          onTap: onOpenCode,
-        ),
-        StudioIconButton(
-          icon: Icons.help_outline_rounded,
-          tooltip: 'How it works',
-          onTap: onShowGuide,
-        ),
-        StudioIconButton(
-          icon: isDarkMode
-              ? Icons.light_mode_outlined
-              : Icons.dark_mode_outlined,
-          tooltip: 'Toggle dark mode',
-          onTap: onToggleDarkMode,
-        ),
-        StudioIconButton(
-          tooltip: 'GitHub source',
-          onTap: () => launchUrl(
-            Uri.https('github.com', '/bernaferrari/ColorBlindnessFlutter'),
-          ),
-          iconBuilder: (color) => _GitHubMark(color: color, size: 17),
-        ),
-      ],
-    );
-
-    final filterPills = Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _VisionMenuPill(value: simulation, onChanged: onSimulationChanged),
-        StudioPillSelector<ComparisonView>(
-          value: comparisonView,
-          options: [
-            for (final item in ComparisonView.values)
-              (value: item, label: item.label),
+            IconButton(
+              tooltip: 'How it works',
+              onPressed: onShowGuide,
+              icon: Icon(
+                Icons.help_outline_rounded,
+                size: 18,
+                color: palette.inkMuted,
+              ),
+            ),
           ],
-          onChanged: onComparisonViewChanged,
-        ),
-        _SeedControlPill(
-          seedColor: seedColor,
-          controller: seedController,
-          errorText: seedError,
-          onSelectPreset: onSelectPreset,
-          onChanged: onSeedChanged,
-          onSubmitted: onSeedSubmitted,
-        ),
-      ],
-    );
-
-    final shuffleButton = _ShufflePillButton(onTap: onShuffle);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 560) {
-              return Row(
-                children: [
-                  Expanded(child: titleGroup),
-                  const SizedBox(width: 12),
-                  topRightActions,
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                titleGroup,
-                const SizedBox(height: 10),
-                Align(alignment: Alignment.centerRight, child: topRightActions),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth >= 780) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: filterPills),
-                  const SizedBox(width: 12),
-                  shuffleButton,
-                ],
-              );
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                filterPills,
-                const SizedBox(height: 8),
-                Align(alignment: Alignment.centerLeft, child: shuffleButton),
-              ],
-            );
-          },
-        ),
-      ],
+        );
+        final actions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'GitHub source',
+              onPressed: () => launchUrl(
+                Uri.https('github.com', '/bernaferrari/ColorBlindnessFlutter'),
+              ),
+              icon: _GitHubMark(color: palette.ink, size: 18),
+            ),
+            IconButton(
+              tooltip: 'Toggle dark mode',
+              onPressed: onToggleDarkMode,
+              icon: modeIcon,
+            ),
+            if (limits.maxWidth < 365)
+              IconButton(
+                tooltip: 'Get code',
+                onPressed: onOpenCode,
+                icon: const Icon(Icons.code_rounded, size: 21),
+              )
+            else
+              Tooltip(
+                message: 'Export Dart code',
+                child: TextButton(
+                  style: TextButton.styleFrom(foregroundColor: palette.ink),
+                  onPressed: onOpenCode,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (!mobile) ...[
+                        const Icon(Icons.code_rounded, size: 20),
+                        const SizedBox(width: 6),
+                      ],
+                      const Text('Get code'),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+        return Row(
+          children: [
+            Expanded(child: title),
+            actions,
+          ],
+        );
+      },
     );
   }
 }
 
-class const _VisionMenuPill({
+const _shape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(12)),
+);
+
+const _menuPadding = 6.0;
+
+MenuStyle _menuStyle(StudioPalette palette) => MenuStyle(
+  backgroundColor: WidgetStatePropertyAll(palette.surface),
+  elevation: const WidgetStatePropertyAll(4),
+  padding: const WidgetStatePropertyAll(EdgeInsets.all(_menuPadding)),
+  shape: WidgetStatePropertyAll(
+    _shape.copyWith(side: BorderSide(color: palette.border)),
+  ),
+);
+
+class const SeedToolbar({
+  super.key,
+  required final Color color,
+  required final TextEditingController controller,
+  required final String? error,
+  required final ValueChanged<Color> select,
+  required final ValueChanged<String> change,
+  required final ValueChanged<String> submit,
+}) extends StatelessWidget {
+  static Color _spectrum(double hue) =>
+      HSLColor.fromAHSL(1, hue, .78, .51).toColor();
+  static final _gradient = LinearGradient(
+    colors: [
+      for (var degree = 0; degree <= 360; degree += 60)
+        _spectrum(degree.toDouble()),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = StudioPalette.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 416),
+      child: Material(
+        color: palette.surface,
+        elevation: 4,
+        shadowColor: Colors.black.withValues(alpha: .32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: palette.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: 'Seed hue',
+                  child: SizedBox(
+                    height: 46,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Container(
+                            height: 9,
+                            decoration: BoxDecoration(
+                              gradient: _gradient,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            activeTrackColor: Colors.transparent,
+                            inactiveTrackColor: Colors.transparent,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 10,
+                              elevation: 2,
+                            ),
+                            thumbColor: Colors.white,
+                            overlayColor: color.withValues(alpha: .16),
+                            trackShape: const RoundedRectSliderTrackShape(),
+                          ),
+                          child: Slider(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            value: HSLColor.fromColor(color).hue.clamp(0, 359),
+                            max: 359,
+                            semanticFormatterCallback: (value) =>
+                                '${value.round()} degrees',
+                            onChangeStart: (_) =>
+                                FocusScope.of(context).unfocus(),
+                            onChanged: (value) => select(_spectrum(value)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(width: 1, height: 24, color: palette.border),
+              SizedBox(
+                width: 120,
+                child: Semantics(
+                  label: 'Hex seed color',
+                  child: Focus(
+                    onFocusChange: (focused) {
+                      if (!focused) return;
+                      // Web pointer placement can override the initial selection.
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!context.mounted) return;
+                        controller.selection = TextSelection(
+                          baseOffset: 0,
+                          extentOffset: controller.text.length,
+                        );
+                      });
+                    },
+                    child: TextField(
+                      controller: controller,
+                      autocorrect: false,
+                      textCapitalization: TextCapitalization.characters,
+                      onChanged: change,
+                      onSubmitted: submit,
+                      selectAllOnFocus: true,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                        color: palette.ink,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: '#RRGGBB',
+                        errorText: error,
+                        errorMaxLines: 2,
+                        prefixIcon: Center(
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: palette.ink.withValues(alpha: .14),
+                              ),
+                            ),
+                          ),
+                        ),
+                        prefixIconConstraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 42,
+                        ),
+                        isDense: true,
+                        filled: true,
+                        fillColor: palette.surface,
+                        contentPadding: EdgeInsets.zero,
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Split iris from the demo's app icon.
+class const _EyeMark() extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 72);
+    final ink = Paint()..color = const Color(0xff191918);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(0, 0, 72, 72),
+        const Radius.circular(17),
+      ),
+      ink,
+    );
+    final eye = Path()
+      ..moveTo(7, 36)
+      ..cubicTo(14, 23, 25, 17, 36, 17)
+      ..cubicTo(47, 17, 58, 23, 65, 36)
+      ..cubicTo(58, 49, 47, 55, 36, 55)
+      ..cubicTo(25, 55, 14, 49, 7, 36)
+      ..close();
+    canvas.drawPath(
+      eye,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..strokeJoin = StrokeJoin.round,
+    );
+    const center = Offset(36, 36);
+    canvas.drawCircle(center, 14, Paint()..color = const Color(0xff10b981));
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: 14),
+      -math.pi / 2,
+      math.pi,
+      true,
+      Paint()..color = const Color(0xffd4a72c),
+    );
+    canvas.drawCircle(center, 6, ink);
+    canvas.drawCircle(const Offset(32, 32), 2, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_EyeMark oldDelegate) => false;
+}
+
+class const VisionPicker({
+  super.key,
   required final ColorBlindnessType value,
   required final ValueChanged<ColorBlindnessType> onChanged,
 }) extends StatelessWidget {
@@ -206,595 +369,91 @@ class const _VisionMenuPill({
     final prev = _step(-1);
     final next = _step(1);
 
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: palette.track,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _StepperButton(
-            icon: Icons.chevron_left_rounded,
-            tooltip: 'Previous · ${prev.label}',
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(prev);
-            },
-          ),
-          Container(width: 1, height: 18, color: palette.border),
-          _StepperButton(
-            icon: Icons.chevron_right_rounded,
-            tooltip: 'Next · ${next.label}',
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onChanged(next);
-            },
-          ),
-          Container(width: 1, height: 18, color: palette.border),
-          Semantics(
-            button: true,
-            label: 'Color vision: ${value.label}',
-            child: PopupMenuButton<ColorBlindnessType>(
-              initialValue: value,
-              tooltip: 'Choose color vision deficiency',
-              color: palette.surface,
-              elevation: 6,
-              offset: const Offset(0, 42),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: palette.border),
-              ),
-              constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
-              onSelected: (selected) {
-                HapticFeedback.selectionClick();
-                onChanged(selected);
-              },
-              itemBuilder: (context) => [
-                for (final item in ColorBlindnessType.values)
-                  PopupMenuItem<ColorBlindnessType>(
-                    value: item,
-                    height: 46,
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: item == value
-                              ? palette.ink
-                              : Colors.transparent,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: item == value
-                                      ? FontWeight.w600
-                                      : FontWeight.w500,
-                                  color: palette.ink,
-                                ),
-                              ),
-                              Text(
-                                item.shortDescription,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: palette.inkMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: MenuAnchor(
+            animated: false,
+            alignmentOffset: const Offset(0, 6),
+            style: _menuStyle(palette),
+            menuChildren: [
+              for (final item in ColorBlindnessType.values)
+                MenuItemButton(
+                  style: MenuItemButton.styleFrom(
+                    shape: _shape,
+                    minimumSize: const Size(242, 50),
+                    backgroundColor: item == value ? palette.track : null,
                   ),
-              ],
-              child: Container(
-                width: 152,
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.centerLeft,
+                  onPressed: () => onChanged(item),
+                  trailingIcon: item == value
+                      ? const Icon(Icons.check_rounded, size: 18)
+                      : null,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          color: palette.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        item.shortDescription,
+                        style: TextStyle(color: palette.inkMuted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            builder: (context, controller, _) => Tooltip(
+              message: 'Choose color vision deficiency',
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: palette.ink,
+                  shape: _shape,
+                  minimumSize: const Size(0, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.visibility_outlined,
-                      size: 15,
-                      color: palette.inkMuted,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
+                    Flexible(
                       child: Text(
                         value.label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          letterSpacing: -.35,
                           fontWeight: FontWeight.w600,
-                          color: palette.ink,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 2),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: palette.inkMuted,
-                    ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.expand_more_rounded, size: 18),
                   ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class const _StepperButton({
-  required final IconData icon,
-  required final String tooltip,
-  required final VoidCallback onTap,
-}) extends StatefulWidget {
-  @override
-  State<_StepperButton> createState() => _StepperButtonState();
-}
-
-class _StepperButtonState extends State<_StepperButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    return Tooltip(
-      message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 300),
-      child: Semantics(
-        button: true,
-        label: widget.tooltip,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) => setState(() => _pressed = true),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              width: 30,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _pressed
-                    ? palette.ink.withValues(alpha: 0.12)
-                    : _hovered
-                    ? palette.ink.withValues(alpha: 0.06)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                widget.icon,
-                size: 18,
-                color: palette.ink.withValues(alpha: 0.8),
-              ),
-            ),
-          ),
         ),
-      ),
-    );
-  }
-}
 
-class const _SeedControlPill({
-  required final Color seedColor,
-  required final TextEditingController controller,
-  required final String? errorText,
-  required final ValueChanged<Color> onSelectPreset,
-  required final ValueChanged<String> onChanged,
-  required final ValueChanged<String> onSubmitted,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    final hasError = errorText != null;
-    final activeArgb = seedColor.toARGB32();
-    final isPreset = seedPresets.any((p) => p.color.toARGB32() == activeArgb);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: palette.track,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: hasError
-              ? Theme.of(context).colorScheme.error
-              : palette.border,
+        IconButton(
+          tooltip: 'Previous · ${prev.label}',
+          onPressed: () => onChanged(prev),
+          icon: const Icon(Icons.chevron_left_rounded),
         ),
-      ),
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          for (final preset in seedPresets)
-            _InlineColorDot(
-              preset: preset,
-              selected: preset.color.toARGB32() == activeArgb,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelectPreset(preset.color);
-              },
-            ),
-          Container(
-            width: 1,
-            height: 16,
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            color: palette.border,
-          ),
-          Tooltip(
-            message: errorText ?? 'Enter any 6-digit hex seed color',
-            child: SizedBox(
-              width: isPreset ? 72 : 90,
-              child: Row(
-                children: [
-                  if (!isPreset) ...[
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: seedColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.black.withValues(alpha: 0.18),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      autocorrect: false,
-                      textCapitalization: TextCapitalization.characters,
-                      onChanged: onChanged,
-                      onSubmitted: onSubmitted,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: palette.ink,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        border: InputBorder.none,
-                        hintText: '#006C51',
-                        hintStyle: TextStyle(color: palette.inkMuted),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class const _InlineColorDot({
-  required final SeedPreset preset,
-  required final bool selected,
-  required final VoidCallback onTap,
-}) extends StatefulWidget {
-  @override
-  State<_InlineColorDot> createState() => _InlineColorDotState();
-}
-
-class _InlineColorDotState extends State<_InlineColorDot> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    final checkInk = readableInk(widget.preset.color);
-    final hex = encodeHex(widget.preset.color);
-
-    return Tooltip(
-      message: '${widget.preset.name} · $hex',
-      waitDuration: const Duration(milliseconds: 250),
-      child: Semantics(
-        button: true,
-        selected: widget.selected,
-        label: '${widget.preset.name} $hex',
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: AnimatedScale(
-              scale: _hovered ? 1.14 : 1.0,
-              duration: const Duration(milliseconds: 120),
-              curve: kStudioEaseOut,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 140),
-                width: 24,
-                height: 24,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: widget.selected ? palette.ink : Colors.transparent,
-                    width: 1.5,
-                  ),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: widget.preset.color,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.black.withValues(alpha: 0.14),
-                    ),
-                  ),
-                  child: widget.selected
-                      ? Icon(Icons.check_rounded, size: 11, color: checkInk)
-                      : null,
-                ),
-              ),
-            ),
-          ),
+        IconButton(
+          tooltip: 'Next · ${next.label}',
+          onPressed: () => onChanged(next),
+          icon: const Icon(Icons.chevron_right_rounded),
         ),
-      ),
-    );
-  }
-}
-
-class const _ShufflePillButton({required final VoidCallback onTap})
-    extends StatefulWidget {
-  @override
-  State<_ShufflePillButton> createState() => _ShufflePillButtonState();
-}
-
-class _ShufflePillButtonState extends State<_ShufflePillButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-  int _turns = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Tooltip(
-      message: 'Sample a new seed color',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapCancel: () => setState(() => _pressed = false),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            setState(() => _turns++);
-            widget.onTap();
-          },
-          child: AnimatedScale(
-            scale: _pressed ? 0.96 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: kStudioEaseOut,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 140),
-              height: 36,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                color: _hovered
-                    ? palette.ink.withValues(alpha: isDark ? 0.9 : 0.88)
-                    : palette.ink,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedRotation(
-                    turns: _turns * 0.5,
-                    duration: const Duration(milliseconds: 300),
-                    curve: kStudioEaseOut,
-                    child: Icon(
-                      Icons.casino_outlined,
-                      size: 16,
-                      color: isDark ? palette.paper : Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    'Shuffle',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? palette.paper : Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Sleek segmented pill control styled after Chroma Folio.
-class const StudioPillSelector<T>({
-  super.key,
-  required final T value,
-  required final List<({T value, String label})> options,
-  required final ValueChanged<T> onChanged,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: palette.track,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
-      ),
-      child: Wrap(
-        spacing: 2,
-        runSpacing: 2,
-        children: [
-          for (final option in options)
-            MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (option.value != value) {
-                    HapticFeedback.selectionClick();
-                    onChanged(option.value);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: kStudioEaseOut,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: option.value == value
-                        ? palette.activePill
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                    boxShadow: option.value == value && !isDark
-                        ? [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Text(
-                    option.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: option.value == value
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                      color: option.value == value
-                          ? palette.ink
-                          : palette.inkMuted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Quiet circular icon button matching Chroma Folio's top-bar buttons.
-class const StudioIconButton({
-  super.key,
-  final IconData? icon,
-  final Widget Function(Color color)? iconBuilder,
-  required final String tooltip,
-  required final VoidCallback? onTap,
-  final Color? ink,
-}) extends StatefulWidget {
-  this : assert(icon != null || iconBuilder != null);
-
-  @override
-  State<StudioIconButton> createState() => _StudioIconButtonState();
-}
-
-class _StudioIconButtonState extends State<StudioIconButton> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = StudioPalette.of(context);
-    final ink = widget.ink ?? palette.ink;
-    final enabled = widget.onTap != null;
-    final iconColor = ink.withValues(alpha: enabled ? 0.84 : 0.25);
-    final fill = !enabled
-        ? 0.0
-        : _pressed
-        ? 0.16
-        : _hovered
-        ? 0.11
-        : 0.06;
-
-    return Tooltip(
-      message: widget.tooltip,
-      waitDuration: const Duration(milliseconds: 400),
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        label: widget.tooltip,
-        child: MouseRegion(
-          cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-            onTapCancel: () => setState(() => _pressed = false),
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTap: widget.onTap,
-            child: AnimatedScale(
-              scale: _pressed ? 0.92 : 1.0,
-              duration: const Duration(milliseconds: 120),
-              curve: kStudioEaseOut,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: fill),
-                  shape: BoxShape.circle,
-                ),
-                child:
-                    widget.iconBuilder?.call(iconColor) ??
-                    Icon(widget.icon, size: 18, color: iconColor),
-              ),
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
